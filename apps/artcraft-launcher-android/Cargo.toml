@@ -25,6 +25,12 @@ todo = "warn"
 crate-type = ["cdylib", "rlib"]
 name = "artcraft_launcher_android"
 
+[features]
+# jnseLauncher: the same launcher listing only the Craft Apps that have an Android build
+# (`backend::ANDROID_BUILDS`), installed beside ArtCraft Launcher as its own app
+# (packaging/android/package.sh with EDITION=jnse).
+jnse = []
+
 [[bin]]
 name = "artcraft-launcher-android-preview"
 path = "src/preview.rs"

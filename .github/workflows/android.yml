@@ -1,8 +1,10 @@
 name: Android
 
-# ArtCraft Launcher for Android: host tests of the Android crate, then the APKs
-# (artcraft-launcher-<version>-android-aarch64.apk for phones and tablets, -x86_64 for the
-# emulator). A tag `android-v*` also publishes them as a GitHub release.
+# ArtCraft Launcher for Android and jnseLauncher (the same launcher with only the apps that have
+# an Android build): host tests of the Android crate, then the APKs
+# (<artcraft-launcher|jnse-launcher>-<version>-android-aarch64.apk for phones and tablets, -x86_64
+# for the emulator). A push to `android` publishes them as the release android-<version>, as a
+# tag `android-v*` does.
 on:
   push:
     branches: [android, 'android/**']
@@ -42,6 +44,8 @@ jobs:
         run: cargo test --locked -p artcraft-launcher-android
       - name: Asset choice for Android (core)
         run: cargo test --locked -p artcraft-launcher-core --lib 'platform::'
+      - name: jnseLauncher tests
+        run: cargo test --locked -p artcraft-launcher-android --features jnse
       - name: Clippy
         run: cargo clippy --locked -p artcraft-launcher-android --all-targets -- -D warnings
 
@@ -82,18 +86,20 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: packaging/android/package.sh
+        run: |
+          packaging/android/package.sh
+          EDITION=jnse packaging/android/package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: artcraft-launcher-android
           path: |
             dist/*.apk
-            dist/SHA256SUMS-android.txt
+            dist/SHA256SUMS-*.txt
           if-no-files-found: error
 
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/android-v')
+    if: github.ref == 'refs/heads/android' || startsWith(github.ref, 'refs/tags/android-v')
     needs: [test, apk]
     runs-on: ubuntu-24.04
     permissions:
@@ -103,9 +109,17 @@ jobs:
         with:
           name: artcraft-launcher-android
           path: dist
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/*.apk
-            dist/SHA256SUMS-android.txt
-          prerelease: true
+      - name: Release android-<version>
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(ls dist/artcraft-launcher-*-android-aarch64.apk | sed -E 's/.*launcher-(.*)-android-aarch64\.apk/\1/')"
+          tag="android-$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.apk dist/SHA256SUMS-*.txt --clobber
+          else
+            gh release create "$tag" dist/*.apk dist/SHA256SUMS-*.txt --target "$GITHUB_SHA" --prerelease \
+              --title "ArtCraft Launcher and jnseLauncher $version for Android" \
+              --notes "jnse-launcher-*.apk: jnseLauncher, only the Craft Apps with an Android build. artcraft-launcher-*.apk: the whole suite. Signed with a debug key."
+          fi

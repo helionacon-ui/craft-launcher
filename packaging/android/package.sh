@@ -12,12 +12,19 @@ here="$root/packaging/android"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -1)"
 dist="$root/dist"
 profile="${PROFILE:-release}"
+# EDITION=jnse builds jnseLauncher: the launcher with only the apps that have an Android build.
+edition="${EDITION:-artcraft}"
+case "$edition" in
+    artcraft) slug="artcraft-launcher"; app_id="com.getartcraft.launcher"; app_name="ArtCraft Launcher"; features=() ;;
+    jnse) slug="jnse-launcher"; app_id="com.getartcraft.jnselauncher"; app_name="jnseLauncher"; features=(--features jnse) ;;
+    *) echo "unknown EDITION $edition" >&2; exit 2 ;;
+esac
 
-echo "ArtCraft Launcher $version for Android ($profile)"
+echo "$app_name $version for Android ($profile)"
 
 # 1. The Rust library, for each processor, straight into the APK's jniLibs.
 rm -rf "$here/app/src/main/jniLibs"
-cargo_args=(--locked -p artcraft-launcher-android --lib)
+cargo_args=(--locked -p artcraft-launcher-android --lib "${features[@]}")
 [[ "$profile" == "release" ]] && cargo_args+=(--release)
 (cd "$root" && cargo ndk --platform 26 -t arm64-v8a -t x86_64 -o "$here/app/src/main/jniLibs" build "${cargo_args[@]}")
 
@@ -44,7 +51,7 @@ if [[ -z "${ANDROID_KEYSTORE_FILE:-}" ]]; then
 fi
 gradle_task="assembleRelease"
 [[ "$profile" != "release" ]] && gradle_task="assembleDebug"
-(cd "$here" && gradle --no-daemon -PlauncherVersion="$version" ":app:$gradle_task")
+(cd "$here" && gradle --no-daemon -PlauncherVersion="$version" -PappId="$app_id" -PappName="$app_name" ":app:$gradle_task")
 
 # 4. Named as the launcher's other release files.
 mkdir -p "$dist"
@@ -52,6 +59,6 @@ kind="$([[ "$profile" == "release" ]] && echo release || echo debug)"
 for pair in arm64-v8a:aarch64 x86_64:x86_64; do
     abi="${pair%%:*}"; arch="${pair##*:}"
     apk="$(ls "$here/app/build/outputs/apk/$kind/"*"$abi"*.apk | head -1)"
-    cp "$apk" "$dist/artcraft-launcher-$version-android-$arch.apk"
+    cp "$apk" "$dist/$slug-$version-android-$arch.apk"
 done
-(cd "$dist" && sha256sum artcraft-launcher-*-android-*.apk | tee SHA256SUMS-android.txt)
+(cd "$dist" && sha256sum "$slug"-*-android-*.apk | tee "SHA256SUMS-$slug-android.txt")

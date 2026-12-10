@@ -9,6 +9,13 @@ checked against the **Samsung Galaxy A54** and the **Samsung Galaxy Tab S9 FE**.
 | Layout | Phone: zoom 0.85, 48 dp tap targets | Tablet: as on the desktop, 44 dp targets |
 | APK | `artcraft-launcher-<v>-android-aarch64.apk` | the same |
 
+## jnseLauncher
+
+The same launcher, built with `--features jnse` (`EDITION=jnse packaging/android/package.sh`), as
+its own app on the device (`com.getartcraft.jnselauncher`, shown as **jnseLauncher**): it lists
+only the Craft Apps that have an Android build (`backend::ANDROID_BUILDS`: PdfCraft, LightCraft,
+SolidCraft so far), each with its APK to install. The other apps stay in its Hidden list.
+
 ## What it does
 
 - Lists the Craft App Suite from the signed catalog, with each app's latest release from GitHub.

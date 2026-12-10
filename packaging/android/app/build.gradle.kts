@@ -4,6 +4,10 @@ plugins {
 
 // The launcher's version, from the workspace Cargo.toml (package.sh passes it).
 val launcherVersion: String = (findProperty("launcherVersion") as String?) ?: "0.0.0"
+// The edition: ArtCraft Launcher, or jnseLauncher (only the apps with an Android build), each
+// its own app on the device (package.sh passes appId and appName).
+val appId: String = (findProperty("appId") as String?) ?: "com.getartcraft.launcher"
+val appName: String = (findProperty("appName") as String?) ?: "ArtCraft Launcher"
 val versionParts = launcherVersion.split("-")[0].split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)
 
 android {
@@ -11,7 +15,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.getartcraft.launcher"
+        applicationId = appId
+        resValue("string", "app_name", appName)
         // Android 8: every Galaxy A and Tab still updated, the A54 (Android 13+) and the
         // Tab S9 FE (Android 13+) included.
         minSdk = 26

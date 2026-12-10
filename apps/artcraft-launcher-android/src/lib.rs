@@ -20,7 +20,24 @@ use std::sync::Arc;
 
 use artcraft_launcher_ui_egui::{Host, LauncherUi, Settings};
 
-pub const APP_ID: &str = "ArtCraft Launcher";
+pub const APP_ID: &str = if cfg!(feature = "jnse") { "jnseLauncher" } else { "ArtCraft Launcher" };
+
+/// jnseLauncher lists only the apps with an Android build: every other catalog app is hidden
+/// (the launcher's own Hidden list, so the Hidden filter still shows them), community apps too.
+/// Applied every frame, as the catalog can grow when it refreshes.
+pub fn only_android_builds(settings: &mut Settings) {
+    let others =
+        artcraft_launcher_core::hosted_catalog::apps().iter().map(|app| app.id).filter(|id| backend::android_repo(id).is_none()).map(str::to_string);
+    for id in others {
+        if !settings.hidden.contains(&id) {
+            settings.hidden.insert(id);
+        }
+    }
+    for (id, _) in backend::ANDROID_BUILDS {
+        settings.hidden.remove(*id);
+    }
+    settings.hide_community_apps = true;
+}
 const SETTINGS_KEY: &str = "settings";
 
 /// What the shell can ask of the platform. On Android it is the activity; on the desktop preview,
@@ -114,6 +131,9 @@ pub fn back_is_escape(raw: &mut egui::RawInput) {
 impl eframe::App for AndroidLauncher {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.fit(ctx);
+        if cfg!(feature = "jnse") {
+            only_android_builds(&mut self.ui.settings);
+        }
         self.ui.logic(ctx, &mut self.host);
         self.keyboard(ctx);
     }
@@ -163,7 +183,11 @@ mod android {
     #[allow(unsafe_code)]
     #[unsafe(no_mangle)]
     fn android_main(app: AndroidApp) {
-        android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("ArtCraftLauncher"));
+        android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag(if cfg!(feature = "jnse") {
+            "jnseLauncher"
+        } else {
+            "ArtCraftLauncher"
+        }));
         let data_dir = app.internal_data_path();
         let options = eframe::NativeOptions {
             android_app: Some(app.clone()),
@@ -184,6 +208,19 @@ mod android {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn jnse_shows_the_android_builds_and_hides_the_rest() {
+        let mut settings = Settings::default();
+        settings.hidden.insert("pdfcraft".into());
+        only_android_builds(&mut settings);
+        for (id, _) in backend::ANDROID_BUILDS {
+            assert!(!settings.hidden.contains(*id), "{id} stays listed");
+        }
+        for app in artcraft_launcher_core::hosted_catalog::apps() {
+            assert_eq!(settings.hidden.contains(app.id), backend::android_repo(app.id).is_none(), "{}", app.id);
+        }
+    }
 
     #[test]
     fn back_closes_like_escape() {
