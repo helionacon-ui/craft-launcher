@@ -18,10 +18,8 @@ android {
         targetSdk = 35
         versionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
         versionName = launcherVersion
-        ndk {
-            // Both target devices are ARM64; x86_64 is for the emulator.
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
+        // The processors (ARM64 for both target devices, x86_64 for the emulator) are set by the
+        // ABI splits below; AGP refuses ndk.abiFilters alongside them.
     }
 
     signingConfigs {
