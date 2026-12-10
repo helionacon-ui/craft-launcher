@@ -25,6 +25,17 @@ use artcraft_launcher_core::{Platform, catalog, release, version};
 /// Releases per page of the pre-release lookup, as in the browser build.
 const PRERELEASE_PAGE: usize = 30;
 
+/// Where the Android builds of Craft Apps are published while their own repositories have none:
+/// the `android-<version>` release (marked latest) of each app's Android fork, whose
+/// `.github/workflows/android.yml` builds `<app>-<version>-android-<arch>.apk`.
+pub const ANDROID_BUILDS: &[(&str, &str)] =
+    &[("pdfcraft", "helionacon-ui/pdfcraft"), ("lightcraft", "helionacon-ui/lightcraft"), ("solidcraft", "helionacon-ui/solidcraft")];
+
+/// The repository that publishes `app`'s Android build, if it is not the app's own.
+pub fn android_repo(app: &str) -> Option<&'static str> {
+    ANDROID_BUILDS.iter().find(|(id, _)| *id == app).map(|(_, repo)| *repo)
+}
+
 /// Events waiting for the UI, shared with the worker threads.
 type Events = Arc<Mutex<Vec<Event>>>;
 
@@ -82,6 +93,13 @@ impl AndroidBackend {
             Self::push(&events, &wake, Event::CatalogUpdated);
             let mut limited = None;
             for app in artcraft_launcher_core::hosted_catalog::apps() {
+                // An app with an Android build elsewhere: that release, the one with the APK.
+                if let Some(repo) = android_repo(app.id)
+                    && let Ok(LatestRelease::Found(r)) = latest(&agent, &release::ReleaseQuery::for_app(app, repo), false)
+                {
+                    Self::push(&events, &wake, Event::Latest { app: app.id.to_string(), latest: LatestRelease::Found(r), from: Origin::GitHub });
+                    continue;
+                }
                 let query = release::ReleaseQuery::for_app(app, app.repo);
                 let mut found = latest(&agent, &query, pre);
                 // No release under `repo`: its former name may have one (storytold/craft-launcher#1593).
@@ -355,6 +373,14 @@ mod tests {
     fn a_missing_later_page_is_an_unfinished_lookup_not_an_empty_one() {
         assert!(matches!(missing_page(1), Ok(LatestRelease::None)));
         assert!(missing_page(2).is_err());
+    }
+
+    #[test]
+    fn the_first_ported_apps_have_an_android_source() {
+        for app in ["pdfcraft", "lightcraft", "solidcraft"] {
+            assert!(android_repo(app).is_some(), "{app}");
+        }
+        assert!(android_repo("photocraft").is_none());
     }
 
     #[test]
