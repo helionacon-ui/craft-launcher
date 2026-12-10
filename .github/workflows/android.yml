@@ -41,7 +41,7 @@ jobs:
       - name: Android crate tests
         run: cargo test --locked -p artcraft-launcher-android
       - name: Asset choice for Android (core)
-        run: cargo test --locked -p artcraft-launcher-core --lib platform::
+        run: cargo test --locked -p artcraft-launcher-core --lib 'platform::'
       - name: Clippy
         run: cargo clippy --locked -p artcraft-launcher-android --all-targets -- -D warnings
 
