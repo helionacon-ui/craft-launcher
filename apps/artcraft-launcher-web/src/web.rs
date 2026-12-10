@@ -342,7 +342,9 @@ async fn latest(query: &release::ReleaseQuery, prereleases: bool) -> Result<Late
 fn visitor_platform() -> Option<Platform> {
     let nav = web_sys::window()?.navigator();
     let ua = nav.user_agent().ok()?.to_lowercase();
-    let os = if ua.contains("windows") {
+    let os = if ua.contains("android") {
+        Os::Android
+    } else if ua.contains("windows") {
         Os::Windows
     } else if ua.contains("mac os") || ua.contains("macintosh") {
         Os::MacOs

@@ -16,6 +16,8 @@ pub enum Os {
     MacOs,
     Linux,
     FreeBsd,
+    /// Android phones and tablets (the Android launcher, `apps/artcraft-launcher-android`).
+    Android,
 }
 
 impl Os {
@@ -25,6 +27,7 @@ impl Os {
             Self::MacOs => "macOS",
             Self::Linux => "Linux",
             Self::FreeBsd => "FreeBSD",
+            Self::Android => "Android",
         }
     }
 }
@@ -67,6 +70,8 @@ pub enum PackageKind {
     Flatpak,
     /// Linux or FreeBSD tarball (`bin/<app>`, `share/…`).
     TarGz,
+    /// Android package, installed by the system's package installer.
+    Apk,
 }
 
 impl PackageKind {
@@ -82,6 +87,7 @@ impl PackageKind {
             Self::FreeBsdPkg => "FreeBSD package (.pkg)",
             Self::Flatpak => "Flatpak bundle",
             Self::TarGz => "Tarball (.tar.gz)",
+            Self::Apk => "Android app (.apk)",
         }
     }
 
@@ -97,6 +103,7 @@ impl PackageKind {
             Self::FreeBsdPkg => ".pkg",
             Self::Flatpak => ".flatpak",
             Self::TarGz => ".tar.gz",
+            Self::Apk => ".apk",
         }
     }
 }
@@ -111,7 +118,9 @@ pub struct Platform {
 impl Platform {
     /// The platform this binary was built for, or `None` for wasm and unsupported targets.
     pub fn current() -> Option<Self> {
-        let os = if cfg!(target_os = "windows") {
+        let os = if cfg!(target_os = "android") {
+            Os::Android
+        } else if cfg!(target_os = "windows") {
             Os::Windows
         } else if cfg!(target_os = "macos") {
             Os::MacOs
@@ -158,7 +167,9 @@ impl Platform {
             (Os::Linux, Arch::Riscv64) => &["linux-riscv64"],
             (Os::FreeBsd, Arch::X64) => &["freebsd-x86_64"],
             (Os::FreeBsd, Arch::Arm64) => &["freebsd-aarch64"],
-            (Os::Windows | Os::MacOs | Os::FreeBsd, _) | (Os::Linux, Arch::X86) => &[],
+            (Os::Android, Arch::Arm64) => &["android-aarch64", "android-arm64"],
+            (Os::Android, Arch::X64) => &["android-x86_64"],
+            (Os::Windows | Os::MacOs | Os::FreeBsd | Os::Android, _) | (Os::Linux, Arch::X86) => &[],
         }
     }
 
@@ -169,6 +180,7 @@ impl Platform {
             Os::MacOs => &[PackageKind::Dmg],
             Os::Linux => &[PackageKind::AppImage, PackageKind::TarGz],
             Os::FreeBsd => &[PackageKind::FreeBsdPkg, PackageKind::TarGz],
+            Os::Android => &[PackageKind::Apk],
         }
     }
 
@@ -179,6 +191,7 @@ impl Platform {
             Os::MacOs => &[PackageKind::Dmg],
             Os::Linux => &[PackageKind::AppImage, PackageKind::Deb, PackageKind::Rpm, PackageKind::ArchPkg, PackageKind::Flatpak, PackageKind::TarGz],
             Os::FreeBsd => &[PackageKind::FreeBsdPkg, PackageKind::TarGz],
+            Os::Android => &[PackageKind::Apk],
         }
     }
 }
@@ -218,7 +231,7 @@ fn strip_stem_prefix<'a>(base: &'a str, stem: &str, sep: char) -> Option<&'a str
 /// Reads `<stem>-<version>-<os>-<arch>[-portable].<ext>` or Studio's `<Stem>_<version>_<arch>[_<locale>].<ext>`;
 /// `None` for checksums, zsync files, CLI and web bundles, or anything else.
 pub fn parse_asset_name(name: &str, stems: &[&str]) -> Option<AssetName> {
-    const KINDS: [PackageKind; 10] = [
+    const KINDS: [PackageKind; 11] = [
         PackageKind::PortableZip,
         PackageKind::FreeBsdPkg,
         PackageKind::TarGz,
@@ -229,6 +242,7 @@ pub fn parse_asset_name(name: &str, stems: &[&str]) -> Option<AssetName> {
         PackageKind::Rpm,
         PackageKind::ArchPkg,
         PackageKind::Flatpak,
+        PackageKind::Apk,
     ];
     let (kind, base) = KINDS.iter().find_map(|k| name.strip_suffix(k.suffix()).map(|b| (*k, b)))?;
     for stem in stems {
@@ -386,6 +400,21 @@ mod tests {
         assert_eq!(pick_asset(&only_arm, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::X64 }, &[PackageKind::TarGz]), None);
         let only_x64 = release(&["soundcraft-0.10.0-freebsd-x86_64.tar.gz"]);
         assert_eq!(pick_asset(&only_x64, &["soundcraft"], Platform { os: Os::FreeBsd, arch: Arch::Arm64 }, &[PackageKind::TarGz]), None);
+    }
+
+    #[test]
+    fn android_picks_the_apk_for_its_processor() {
+        let r = release(&["photocraft-0.5.0-android-aarch64.apk", "photocraft-0.5.0-android-x86_64.apk", "photocraft-0.5.0-linux-aarch64.AppImage"]);
+        let pick = |arch| {
+            let platform = Platform { os: Os::Android, arch };
+            pick_asset(&r, &["photocraft"], platform, platform.default_kinds()).map(|(a, k)| (a.name.as_str(), k))
+        };
+        assert_eq!(pick(Arch::Arm64), Some(("photocraft-0.5.0-android-aarch64.apk", PackageKind::Apk)));
+        assert_eq!(pick(Arch::X64), Some(("photocraft-0.5.0-android-x86_64.apk", PackageKind::Apk)));
+        // A desktop Linux build never stands in for an Android one.
+        let only_linux = release(&["photocraft-0.5.0-linux-aarch64.AppImage"]);
+        let platform = Platform { os: Os::Android, arch: Arch::Arm64 };
+        assert_eq!(pick_asset(&only_linux, &["photocraft"], platform, platform.download_kinds()), None);
     }
 
     #[test]

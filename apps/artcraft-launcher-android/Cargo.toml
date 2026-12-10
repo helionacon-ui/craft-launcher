@@ -1,0 +1,52 @@
+[package]
+name = "artcraft-launcher-android"
+description = "ArtCraft Launcher for Android phones and tablets: the Craft App Suite's latest releases, with the Android build of each app to install"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+# The workspace forbids unsafe code; Android's entry point needs `#[unsafe(no_mangle)]`, so this
+# crate denies it instead and allows it on that one function (as egui's hello_android does).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+[lib]
+# cdylib: the `libartcraft_launcher_android.so` the APK's NativeActivity loads.
+# rlib: the desktop preview (`cargo run -p artcraft-launcher-android -- --device a54`) and tests.
+crate-type = ["cdylib", "rlib"]
+name = "artcraft_launcher_android"
+
+[[bin]]
+name = "artcraft-launcher-android-preview"
+path = "src/preview.rs"
+
+[dependencies]
+artcraft-launcher-core = { workspace = true }
+artcraft-launcher-ui-egui = { workspace = true }
+egui = { workspace = true }
+log = { workspace = true }
+serde_json = { workspace = true }
+# webpki roots instead of the platform verifier: the platform verifier needs a Java component on
+# Android, and the launcher only talks to api.github.com, getartcraft.com and GitHub's downloads.
+ureq = { version = "3.5", default-features = false, features = ["rustls", "gzip"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# glow (OpenGL ES 3) as in egui's own Android example: it survives the surface being destroyed and
+# recreated when the app goes to the background, on every GPU both target devices ship.
+eframe = { workspace = true, features = ["default_fonts", "glow", "android-native-activity", "persistence", "links"] }
+android_logger = "0.15"
+# The activity itself (content rect, soft keyboard, files folder): the workspace's patched winit.
+winit = { version = "0.30", default-features = false, features = ["android-native-activity", "rwh_06"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { workspace = true, features = ["default_fonts", "glow", "persistence", "links", "wayland", "x11"] }
+env_logger = { version = "0.11", default-features = false, features = ["auto-color"] }

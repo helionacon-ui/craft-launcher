@@ -34,6 +34,7 @@ impl std::fmt::Debug for Adapter {
             Os::Linux => "Linux",
             Os::MacOs => "Mac",
             Os::FreeBsd => "FreeBSD",
+            Os::Android => "Android",
         };
         write!(formatter, "{}{os}V1", self.display())
     }
@@ -318,6 +319,7 @@ impl Adapter {
             Os::Linux => "linux",
             Os::MacOs => "macos",
             Os::FreeBsd => "freebsd",
+            Os::Android => "android",
         }
     }
 

@@ -61,6 +61,9 @@ fn to_update_platform(platform: Platform) -> craft_update::Platform {
             artcraft_launcher_core::Os::MacOs => craft_update::Os::MacOs,
             artcraft_launcher_core::Os::Linux => craft_update::Os::Linux,
             artcraft_launcher_core::Os::FreeBsd => craft_update::Os::FreeBsd,
+            // The desktop backend (and its self-updater) never runs on Android: the Android
+            // launcher has a backend of its own with self_update off. craft_update has no Android.
+            artcraft_launcher_core::Os::Android => craft_update::Os::Linux,
         },
         arch: match platform.arch {
             artcraft_launcher_core::Arch::X64 => craft_update::Arch::X64,
