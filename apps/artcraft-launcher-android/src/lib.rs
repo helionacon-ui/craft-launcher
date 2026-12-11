@@ -202,6 +202,9 @@ mod android {
         if let Err(e) = result {
             log::error!("ArtCraft Launcher stopped: {e}");
         }
+        // Android may start the activity again in this same process, and winit's event loop can
+        // be made only once: leave, so the next start is a fresh process (settings were saved).
+        std::process::exit(0);
     }
 }
 
