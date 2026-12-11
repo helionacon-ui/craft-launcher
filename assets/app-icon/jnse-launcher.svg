@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- jnseLauncher: the Jera rune on a blue chip. Drawn for this project. -->
+  <defs>
+    <linearGradient id="chip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a6bea"/>
+      <stop offset="1" stop-color="#1f4fd1"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#chip)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#7ea4ff" stroke-width="12"/>
+  <g fill="none" stroke="#ffffff" stroke-width="70" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="500,200 300,400 500,600"/>
+    <polyline points="524,424 724,624 524,824"/>
+  </g>
+</svg>

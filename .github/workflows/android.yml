@@ -86,9 +86,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          packaging/android/package.sh
-          EDITION=jnse packaging/android/package.sh
+        run: EDITION=jnse packaging/android/package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: artcraft-launcher-android
@@ -114,12 +112,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          version="$(ls dist/artcraft-launcher-*-android-aarch64.apk | sed -E 's/.*launcher-(.*)-android-aarch64\.apk/\1/')"
+          version="$(ls dist/jnse-launcher-*-android-aarch64.apk | sed -E 's/.*launcher-(.*)-android-aarch64\.apk/\1/')"
           tag="android-$version"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.apk dist/SHA256SUMS-*.txt --clobber
           else
             gh release create "$tag" dist/*.apk dist/SHA256SUMS-*.txt --target "$GITHUB_SHA" --prerelease \
-              --title "ArtCraft Launcher and jnseLauncher $version for Android" \
-              --notes "jnse-launcher-*.apk: jnseLauncher, only the Craft Apps with an Android build. artcraft-launcher-*.apk: the whole suite. Signed with a debug key."
+              --title "jnseLauncher $version for Android" \
+              --notes "jnseLauncher: the Craft Apps that have an Android build, each with its APK to install."
           fi
