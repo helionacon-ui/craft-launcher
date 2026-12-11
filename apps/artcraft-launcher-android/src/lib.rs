@@ -72,6 +72,10 @@ pub struct AndroidLauncher {
 
 impl AndroidLauncher {
     pub fn new(cc: &eframe::CreationContext<'_>, platform: Box<dyn Platform>, data_dir: Option<PathBuf>) -> Self {
+        // jnseLauncher says its own name wherever the launcher names itself.
+        if cfg!(feature = "jnse") {
+            artcraft_launcher_ui_egui::i18n::set_product_name("jnseLauncher");
+        }
         let ctx = cc.egui_ctx.clone();
         let mut settings: Settings = cc.storage.and_then(|s| eframe::get_value(s, SETTINGS_KEY)).unwrap_or_default();
         // Rows must stay big enough for a finger (adaptive::Layout::allow_compact).
@@ -237,5 +241,16 @@ mod tests {
         });
         back_is_escape(&mut raw);
         assert!(matches!(raw.events[0], egui::Event::Key { key: egui::Key::Escape, .. }));
+    }
+
+    /// The edition's name replaces the launcher's in the UI's texts, and leaves the others alone.
+    #[cfg(feature = "jnse")]
+    #[test]
+    fn jnse_names_itself_in_the_texts() {
+        use artcraft_launcher_ui_egui::i18n;
+        i18n::set_product_name("jnseLauncher");
+        assert_eq!(i18n::t("ArtCraft Launcher is still running"), "jnseLauncher is still running");
+        assert_eq!(i18n::t("Launcher"), "Launcher");
+        assert_eq!(i18n::product_name(), "jnseLauncher");
     }
 }

@@ -116,6 +116,10 @@ jobs:
           tag="android-$version"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.apk dist/SHA256SUMS-*.txt --clobber
+            # Only jnseLauncher is published: the earlier ArtCraft Launcher files leave the release.
+            for old in $(gh release view "$tag" --json assets --jq '.assets[].name' | grep -i 'artcraft-launcher' || true); do
+              gh release delete-asset "$tag" "$old" --yes
+            done
           else
             gh release create "$tag" dist/*.apk dist/SHA256SUMS-*.txt --target "$GITHUB_SHA" --prerelease \
               --title "jnseLauncher $version for Android" \

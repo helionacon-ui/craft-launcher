@@ -71,7 +71,7 @@ pub(crate) struct Framework {
 
 impl Framework {
     pub(crate) fn new() -> Framework {
-        let app = AppInfo { id: "artcraft-launcher", name: "ArtCraft Launcher", version: env!("CARGO_PKG_VERSION") };
+        let app = AppInfo { id: "artcraft-launcher", name: crate::i18n::product_name(), version: env!("CARGO_PKG_VERSION") };
         // Only the languages the panel has words for: a launcher language without a row set shows the panel in English.
         let (i18n, _) = I18n::new(CATALOGS, &["ja"]);
         let i18n = Arc::new(i18n);

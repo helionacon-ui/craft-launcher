@@ -214,8 +214,9 @@ impl LauncherUi {
                 // Not translated: this text is read by whoever answers the report.
                 let nightly = if nightly_on { "on" } else { "off" };
                 let language = &self.settings.language;
+                let product = crate::i18n::product_name();
                 ui.ctx().copy_text(format!(
-                    "ArtCraft Launcher {version}\nPlatform: {platform}\nUI engine: {engine}\nNightly builds: {nightly}\nLanguage: {language}\n"
+                    "{product} {version}\nPlatform: {platform}\nUI engine: {engine}\nNightly builds: {nightly}\nLanguage: {language}\n"
                 ));
                 copied = true;
             }

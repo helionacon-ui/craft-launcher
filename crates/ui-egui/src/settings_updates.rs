@@ -103,7 +103,7 @@ impl LauncherUi {
 
         group_heading(ui, tl!("Launcher"));
         rows_card(ui, |ui| {
-            let name = format!("ArtCraft Launcher {}", env!("CARGO_PKG_VERSION"));
+            let name = format!("{} {}", crate::i18n::product_name(), env!("CARGO_PKG_VERSION"));
             let status = self.launcher_check_status();
             setting_row(ui, &name, &status, |ui, _| {
                 let busy = self.checking;

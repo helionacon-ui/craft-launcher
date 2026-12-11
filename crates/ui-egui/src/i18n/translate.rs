@@ -36,17 +36,51 @@ pub fn t(s: &str) -> &str {
 pub fn tr(lang: Lang, s: &str) -> &str {
     #[cfg(test)]
     strict::check(lang);
-    lang.catalog().plain(s).unwrap_or(s)
+    product(lang.catalog().plain(s).unwrap_or(s))
+}
+
+/// The product's name in every text of the UI.
+const PRODUCT: &str = "ArtCraft Launcher";
+/// The name an edition set for itself with [`set_product_name`].
+static EDITION_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+/// The texts that name the product, with the edition's name in them: each is made once.
+static RENAMED: std::sync::Mutex<Vec<(String, &'static str)>> = std::sync::Mutex::new(Vec::new());
+
+/// Names the product for an edition that ships under another name (jnseLauncher on Android):
+/// every text that says "ArtCraft Launcher" says `name` instead. Set once, before the first frame.
+pub fn set_product_name(name: &'static str) {
+    let _ = EDITION_NAME.set(name);
+}
+
+/// The product's name: the edition's own, else "ArtCraft Launcher".
+pub fn product_name() -> &'static str {
+    EDITION_NAME.get().copied().unwrap_or(PRODUCT)
+}
+
+/// `text` with the edition's name where it names the product; unchanged when no edition set one.
+fn product(text: &str) -> &str {
+    let Some(name) = EDITION_NAME.get() else { return text };
+    if !text.contains(PRODUCT) {
+        return text;
+    }
+    let mut renamed = RENAMED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, made)) = renamed.iter().find(|(from, _)| from == text) {
+        return made;
+    }
+    // Kept for the life of the process: one per catalog text that names the product.
+    let made: &'static str = Box::leak(text.replace(PRODUCT, name).into_boxed_str());
+    renamed.push((text.to_owned(), made));
+    made
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    lang.catalog().contextual(context, s).unwrap_or_else(|| tr(lang, s))
+    lang.catalog().contextual(context, s).map_or_else(|| tr(lang, s), product)
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`.
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    lang.catalog().id(id).unwrap_or_else(|| tr(lang, label))
+    lang.catalog().id(id).map_or_else(|| tr(lang, label), product)
 }
 
 /// [`tr_id`] in the current language.
